@@ -168,3 +168,14 @@ body{background:#fff!important;color:#000}
 .zq-pickrow.on{border-color:rgba(255,122,26,.5);opacity:.7}
 .zq-pickrow input{margin-top:4px;width:18px;height:18px;accent-color:#ff7a1a}
 .zq-pickrow b{display:block}.zq-pickrow small{color:var(--mut)}
+
+.zq-cockpit{margin-top:14px;padding:16px;border-radius:18px;border:1px solid rgba(255,122,26,.35);background:radial-gradient(120% 90% at 50% 0%,rgba(255,122,26,.14),transparent 60%),#0e0f11;box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
+.zq-cp-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px;color:var(--mut);font-size:13px}.zq-cp-h b{color:var(--or2);letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+.zq-dials{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.zq-dial{display:grid;justify-items:center;gap:2px;width:112px;color:var(--mut);font-size:12px}.zq-dial svg{width:112px;height:112px}
+.zq-dial .bz{fill:#131417;stroke:#2a2b30;stroke-width:3}.zq-dial .tk line{stroke:#5b5d66;stroke-width:1.5}
+.zq-dial .ar{fill:none;stroke:#ff7a1a;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(255,122,26,.7))}
+.zq-dial .nd{stroke:#ffb27a;stroke-width:2.5;stroke-linecap:round}.zq-dial .hb{fill:#ff7a1a}
+.zq-dial .tv{fill:#fff;font:700 16px system-ui,sans-serif;text-anchor:middle}.zq-dial .tu{fill:#8b8d96;font:10px system-ui,sans-serif;text-anchor:middle}
+.zq-wheel{width:96px;height:96px;color:#3a3b42}.zq-bars{display:block;width:100%;max-width:300px;margin:6px auto 0;color:#3a3b42}
+.zq-cockpit.car{border-radius:60px 60px 18px 18px}

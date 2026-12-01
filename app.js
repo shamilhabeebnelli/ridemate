@@ -317,6 +317,23 @@ function updDays() {
   el.textContent = d.ret >= d.depart ? tripDays(d) + ' day' + (tripDays(d) > 1 ? 's' : '') + ', ' + Math.max(0, tripDays(d) - 1) + ' night' + (tripDays(d) > 2 ? 's' : '') : 'Return date must be on or after departure.';
   if (d.ret < d.depart) el.className = 'zq-hint zq-err';
 }
+
+function dial(label, val, max, unit, txt) {
+  var f = Math.max(0, Math.min(1, val / max)), a = Math.PI * (0.75 + 1.5 * f), cx = 60, cy = 60, r = 46;
+  var x = cx + r * Math.cos(a), y = cy + r * Math.sin(a), nx = cx + 34 * Math.cos(a), ny = cy + 34 * Math.sin(a);
+  var arc = function (t) { var an = Math.PI * (0.75 + 1.5 * t); return (cx + r * Math.cos(an)).toFixed(1) + ' ' + (cy + r * Math.sin(an)).toFixed(1); };
+  var ticks = ''; for (var i = 0; i <= 10; i++) { var an = Math.PI * (0.75 + 0.15 * i), c = Math.cos(an), sn = Math.sin(an); ticks += '<line x1="' + (cx + 52 * c).toFixed(1) + '" y1="' + (cy + 52 * sn).toFixed(1) + '" x2="' + (cx + 57 * c).toFixed(1) + '" y2="' + (cy + 57 * sn).toFixed(1) + '"/>'; }
+  return '<div class="zq-dial"><svg viewBox="0 0 120 120" role="img" aria-label="' + esc(label) + ' ' + esc(txt) + ' ' + unit + '"><circle cx="60" cy="60" r="58" class="bz"/><g class="tk">' + ticks + '</g><path d="M' + arc(0) + ' A46 46 0 ' + (f > 0.667 ? 1 : 0) + ' 1 ' + x.toFixed(1) + ' ' + y.toFixed(1) + '" class="ar"/><line x1="60" y1="60" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" class="nd"/><circle cx="60" cy="60" r="5" class="hb"/><text x="60" y="88" class="tv">' + esc(txt) + '</text><text x="60" y="100" class="tu">' + unit + '</text></svg><span>' + esc(label) + '</span></div>';
+}
+function cockpit(d) {
+  var v = Repo.vehicle(d.vehicleId); if (!d.route || !fuelMode(d.mode) || !v || !(v.mileage > 0)) return '';
+  var km = tripKm(d), f = fuel(km, v.mileage, db.petrol || 0), car = d.mode === 'car';
+  var max = function (x) { var p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1)))); return Math.ceil(x * 1.15 / p) * p || 10; };
+  var wheel = car ? '<svg class="zq-wheel" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="60" cy="60" r="12" fill="currentColor"/><path d="M10 62h38M72 62h38M60 72v40" stroke="currentColor" stroke-width="8" stroke-linecap="round"/></svg>' :
+    '<svg class="zq-bars" viewBox="0 0 240 40" aria-hidden="true"><path d="M6 24h54l14-10h92l14 10h54" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="24" r="9" fill="currentColor"/><circle cx="226" cy="24" r="9" fill="currentColor"/></svg>';
+  return '<div class="zq-cockpit ' + (car ? 'car' : 'bike') + '"><div class="zq-cp-h"><b>' + (car ? 'Driver\u2019s seat' : 'Rider\u2019s view') + '</b><span>' + esc(v.name) + '</span></div><div class="zq-dials">' +
+    dial('Distance', km, max(km), 'km', fmtN(km, 0)) + (car ? wheel : '') + dial('Fuel needed', f.l, max(f.l), 'litres', fmtN(f.l, 1)) + (car ? '' : '') + dial('Mileage', v.mileage, car ? 40 : 80, 'km/l', fmtN(v.mileage, 1)) + '</div>' + (car ? '' : wheel) + '<div class="zq-hint">Dials show this trip\u2019s calculated distance, fuel and your vehicle\u2019s mileage. The needle is only a visual scale.</div></div>';
+}
 function updRouteInfo() {
   var el = $('#zqRouteInfo'); if (!el) return; var d = ui.draft, r = d.route, h = '';
   if (ui.routeBusy) h = '<div class="zq-banner info"><span class="zq-row"><span class="zq-spin" style="width:18px;height:18px;border-width:2px"></span> Looking up places and calculating the route\u2026</span></div>';
@@ -327,7 +344,7 @@ function updRouteInfo() {
       '<div class="zq-hint">' + (r.kind === 'road' ? 'Road distance from OSRM (OpenStreetMap data).' : r.kind === 'air' ? 'Great-circle (straight-line) distance, not an air route.' : 'Rail distance entered by you; the map line is straight and only shows the places.') + '</div>' +
       (r.legs && r.legs.length > 1 ? '<div class="zq-hint">Legs: ' + r.legs.map(function (l) { return fmtN(l.km, 1) + ' km'; }).join(' + ') + '</div>' : '') + '</div></div>';
   } else h = '<div class="zq-hint">Route not calculated yet. No distance is shown until a real route exists.</div>';
-  el.innerHTML = h;
+  el.innerHTML = h + cockpit(d);
 }
 function allLocs(d) { return [d.start].concat(d.stops).concat([d.dest]); }
 function invalidateRoute() { ui.draft.route = null; ui.draft.sights = null; ui.sightsErr = ''; ui.sightsBusy = false; updSights();ui.routeErr = ''; updRouteInfo(); drawMap(); }
@@ -775,7 +792,7 @@ document.addEventListener('input', function (e) {
 document.addEventListener('change', function (e) {
   var el = e.target; if (!ui.draft || !el.closest('#zqForm') || !el.dataset.k) return;
   if (el.type === 'checkbox') { ui.draft[el.dataset.k] = el.checked; if (el.dataset.k === 'roundTrip') updRouteInfo(); }
-  else if (el.dataset.k === 'vehicleId') ui.draft.vehicleId = el.value;
+  else if (el.dataset.k === 'vehicleId') { ui.draft.vehicleId = el.value; updRouteInfo(); }
 });
 document.addEventListener('submit', function (e) { if (e.target.id === 'zqForm') { e.preventDefault(); saveDraft(); } });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); document.body.classList.remove('zq-open'); } });
