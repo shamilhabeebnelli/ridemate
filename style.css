@@ -158,3 +158,7 @@ body{background:#fff!important;color:#000}
 }
 .zq-sights{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-height:460px;overflow:auto}
 .zq-sights li{padding:10px 12px;background:#18191c;border:1px solid var(--line);border-radius:10px}
+
+.zq-vcard{position:relative;margin-bottom:12px;padding:16px;border-radius:14px;background:linear-gradient(135deg,rgba(255,122,26,.16),rgba(255,122,26,.03) 55%),#18191c;border:1px solid rgba(255,122,26,.35);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.zq-vcard .zq-veh svg{width:52px;height:52px}
+.zq-vcard b{font-size:16px}
