@@ -34,7 +34,23 @@ var BRANDS = {
   'Suzuki': ['Gixxer SF', 'V-Strom SX'],
   'Other': []
 };
-var MODES = { motorcycle: 'Motorcycle', bus: 'Bus', train: 'Train', flight: 'Flight' };
+var MODES = { motorcycle: 'Motorcycle', car: 'Car', bus: 'Bus', train: 'Train', flight: 'Flight' };
+function fuelMode(m) { return m === 'motorcycle' || m === 'car'; }
+var VTYPES = { motorcycle: 'Motorcycle', car: 'Car' };
+var CAR_BRANDS = {
+  'Maruti Suzuki': ['Alto K10', 'Swift', 'Baleno', 'Dzire', 'Brezza', 'Ertiga', 'Fronx', 'Grand Vitara', 'Wagon R'],
+  'Hyundai': ['i10 Nios', 'i20', 'Venue', 'Creta', 'Verna', 'Exter', 'Aura'],
+  'Tata': ['Tiago', 'Altroz', 'Punch', 'Nexon', 'Harrier', 'Safari'],
+  'Mahindra': ['Thar', 'Scorpio-N', 'XUV700', 'XUV 3XO', 'Bolero'],
+  'Toyota': ['Innova Crysta', 'Innova Hycross', 'Fortuner', 'Urban Cruiser Hyryder', 'Glanza'],
+  'Honda': ['Amaze', 'City', 'Elevate'],
+  'Kia': ['Sonet', 'Seltos', 'Carens'],
+  'Renault': ['Kwid', 'Kiger', 'Triber'],
+  'Volkswagen': ['Virtus', 'Taigun'],
+  'Skoda': ['Slavia', 'Kushaq'],
+  'Other': []
+};
+function brandsFor(type) { return type === 'car' ? CAR_BRANDS : BRANDS; }
 var ACCOM = ['Hotel', 'Homestay', 'Hostel', 'Resort', 'Camping / tent', 'Staying with friends or family', 'Not needed'];
 var TYPES = { oneday: 'One day', weekend: 'Weekend', multi: 'Multi-day' };
 
@@ -66,12 +82,10 @@ var Repo = {
   saveVehicle: function (v) {
     var i = db.vehicles.findIndex(function (x) { return x.id === v.id; });
     if (i < 0) db.vehicles.push(v); else db.vehicles[i] = v;
-    if (!db.defaultVehicleId) db.defaultVehicleId = v.id;
     persist();
   },
   removeVehicle: function (id) {
     db.vehicles = db.vehicles.filter(function (v) { return v.id !== id; });
-    if (db.defaultVehicleId === id) db.defaultVehicleId = db.vehicles[0] ? db.vehicles[0].id : null;
     persist();
   }
 };
@@ -79,41 +93,18 @@ var Repo = {
 function blankTrip() {
   var d = todayISO();
   return { id: uid(), name: '', mode: 'motorcycle', start: { name: '' }, dest: { name: '' }, stops: [], depart: d, ret: addDays(d, 2), riders: 1,
-    vehicleId: db.defaultVehicleId || '', accom: 'Hotel', type: 'weekend', roundTrip: false, manualKm: '', petrol: null, route: null,
+    vehicleId: '', accom: 'Hotel', type: 'weekend', roundTrip: false, manualKm: '', petrol: null, route: null,
     budget: { accPerNight: 0, foodPerPersonDay: 0, tolls: 0, parking: 0, other: 0 }, itinerary: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
 }
 
 function seedDb() {
-  var R = window.RM_SEED_ROUTES, t = new Date().toISOString();
-  var d = { v: 1, rider: 'Rider', petrol: 100, defaultVehicleId: 'veh-meteor', activeTripId: null,
-    vehicles: [{ id: 'veh-meteor', name: 'Royal Enfield Meteor 350', brand: 'Royal Enfield', model: 'Meteor 350', mileage: 36 }], trips: [] };
-  if (!R) return d;
-  var KZ = { name: 'Kozhikode, Kerala', lat: 11.2450558, lon: 75.7754716 };
-  function route(r) { return { distanceKm: r.distanceKm, durationMin: r.durationMin, legs: r.legs, geometry: r.geometry, source: 'OSRM', kind: 'road', at: '2026-12-01T16:40:00.000Z' }; }
-  function day(date, start, dest, stops, brks, km, night) { return { date: date, startTime: start, dest: dest, stops: stops, breaks: brks, distanceKm: km, travelMin: '', night: night }; }
-  d.trips.push({ id: 'sample-munnar', sample: true, name: 'Kozhikode to Munnar tea hills', mode: 'motorcycle', start: KZ,
-    stops: [{ name: 'Thrissur, Kerala', lat: 10.5276, lon: 76.2144 }], dest: { name: 'Munnar, Kerala', lat: 10.0889, lon: 77.0595 },
-    depart: '2026-12-19', ret: '2026-12-21', riders: 2, vehicleId: 'veh-meteor', accom: 'Homestay', type: 'weekend', roundTrip: true, manualKm: '', petrol: null,
-    route: route(R.a), budget: { accPerNight: 1800, foodPerPersonDay: 600, tolls: 400, parking: 150, other: 500 },
-    itinerary: [
-      day('2026-12-19', '06:00', 'Munnar', ['Thrissur (breakfast)', 'Athirappilly viewpoint'], [{ label: 'Tea break', min: 20 }, { label: 'Lunch', min: 45 }], R.a.distanceKm, 'Homestay in Munnar (book ahead)'),
-      day('2026-12-20', '08:00', 'Munnar local rides', ['Eravikulam National Park', 'Tea Museum', 'Mattupetty Dam'], [{ label: 'Lunch', min: 60 }], 0, 'Same homestay'),
-      day('2026-12-21', '07:00', 'Kozhikode', ['Thrissur (lunch)'], [{ label: 'Tea break', min: 20 }, { label: 'Lunch', min: 45 }], R.a.distanceKm, 'Home')
-    ], createdAt: t, updatedAt: t });
-  d.trips.push({ id: 'sample-gokarna', sample: true, name: 'Malabar coast to Gokarna', mode: 'motorcycle', start: KZ,
-    stops: [{ name: 'Kannur, Kerala', lat: 11.8745, lon: 75.3704 }], dest: { name: 'Gokarna, Karnataka', lat: 14.5479, lon: 74.3188 },
-    depart: '2027-01-09', ret: '2027-01-11', riders: 1, vehicleId: 'veh-meteor', accom: 'Hostel', type: 'multi', roundTrip: false, manualKm: '', petrol: null,
-    route: route(R.b), budget: { accPerNight: 900, foodPerPersonDay: 500, tolls: 250, parking: 100, other: 300 },
-    itinerary: [
-      day('2027-01-09', '07:00', 'Kannur', ['Payyambalam beach', 'Muzhappilangad drive-in beach'], [{ label: 'Lunch', min: 45 }], R.b.legs[0].km, 'Beach stay in Kannur'),
-      day('2027-01-10', '06:30', 'Gokarna', ['Udupi (breakfast)', 'Murudeshwar temple'], [{ label: 'Breakfast', min: 30 }, { label: 'Lunch', min: 45 }], R.b.legs[1].km, 'Hostel in Gokarna'),
-      day('2027-01-11', '09:00', 'Gokarna', ['Om Beach', 'Kudle Beach'], [{ label: 'Lunch', min: 60 }], 0, 'Ends here')
-    ], createdAt: t, updatedAt: t });
-  d.trips.push({ id: 'sample-wayanad', sample: true, name: 'Wayanad day ride', mode: 'motorcycle', start: KZ, stops: [],
-    dest: { name: 'Wayanad, Kerala', lat: 11.6854, lon: 76.0830 }, depart: '2026-12-27', ret: '2026-12-27', riders: 2, vehicleId: 'veh-meteor', accom: 'Not needed',
-    type: 'oneday', roundTrip: true, manualKm: '', petrol: null, route: route(R.c), budget: { accPerNight: 0, foodPerPersonDay: 450, tolls: 0, parking: 100, other: 200 },
-    itinerary: [day('2026-12-27', '06:30', 'Wayanad and back', ['Lakkidi viewpoint', 'Pookode Lake'], [{ label: 'Breakfast', min: 30 }, { label: 'Lunch', min: 60 }], r2(R.c.distanceKm * 2), 'Day trip, no stay')], createdAt: t, updatedAt: t });
-  return d;
+  return { v: 2, rider: 'Rider', petrol: 100, activeTripId: null, vehicles: [], trips: [] };
+}
+function migrateDb(d) {
+  d.vehicles = (d.vehicles || []).filter(function (v) { return v.id !== 'veh-meteor'; }).map(function (v) { if (!v.type) v.type = 'motorcycle'; return v; });
+  d.trips = (d.trips || []).filter(function (t) { return !t.sample; });
+  d.trips.forEach(function (t) { if (t.vehicleId === 'veh-meteor') t.vehicleId = ''; });
+  delete d.defaultVehicleId; d.v = 2; return d;
 }
 
 /* ---------- calculations ---------- */
@@ -125,7 +116,7 @@ function fuel(km, mileage, price) { if (!(mileage > 0) || !(km >= 0)) return { l
 function tripDays(t) { return t.depart && t.ret && t.ret >= t.depart ? daysBetween(t.depart, t.ret) + 1 : 1; }
 function budgetOf(t) {
   var b = t.budget, days = tripDays(t), nights = Math.max(0, days - 1);
-  var f = t.mode === 'motorcycle' ? fuel(tripKm(t), tripMileage(t), tripPetrol(t)) : { l: 0, cost: 0, ok: false };
+  var f = fuelMode(t.mode) ? fuel(tripKm(t), tripMileage(t), tripPetrol(t)) : { l: 0, cost: 0, ok: false };
   var rows = { fuel: f.cost, acc: num(b.accPerNight) * nights, food: num(b.foodPerPersonDay) * Math.max(1, num(t.riders)) * days, tolls: num(b.tolls), parking: num(b.parking), other: num(b.other) };
   var total = rows.fuel + rows.acc + rows.food + rows.tolls + rows.parking + rows.other;
   return { rows: rows, total: total, perRider: total / Math.max(1, num(t.riders)), days: days, nights: nights, fuelInfo: f };
@@ -247,12 +238,12 @@ function tripCard(t, compact) {
 function pgDash(m) {
   var trips = Repo.trips(), km = trips.reduce(function (s, t) { return s + tripKm(t); }, 0);
   var recent = trips.slice().sort(function (a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); }).slice(0, 3);
-  var v = Repo.vehicle(db.defaultVehicleId);
+  var v = Repo.vehicles()[0] || null;
   m.innerHTML = '<section class="zq-hero"><h2>' + greet() + ', ' + esc(db.rider || 'Rider') + '.</h2><p>Plan the route, count the fuel, split the days. Real road distances from OpenStreetMap routing, nothing invented.</p><button class="zq-btn zq-btn-pri" data-act="new-trip">+ Create New Trip</button></section>' +
     '<div class="zq-grid zq-g2 keep2" style="margin-bottom:16px"><div class="zq-card zq-stat"><b>' + trips.length + '</b><span>Total trips planned</span></div><div class="zq-card zq-stat"><b>' + fmtN(km, 1) + '</b><span>Total kilometres planned (routed trips' + (trips.some(function (t) { return !t.route; }) ? '; unrouted trips not counted' : '') + ')</span></div></div>' +
     '<div class="zq-grid zq-dash"><div><div class="zq-row zq-sp" style="margin-bottom:10px"><h2 style="font-size:18px">Recent trips</h2><a href="#/trips">View all</a></div>' +
     (recent.length ? '<div class="zq-grid zq-g2">' + recent.map(function (t) { return tripCard(t, true); }).join('') + '</div>' : empty('No trips yet', 'Plan your first ride and it will show up here.', '<br><button class="zq-btn zq-btn-pri" data-act="new-trip">Plan a trip</button>')) + '</div>' +
-    '<div class="zq-grid" style="align-content:start"><div class="zq-card"><h2>Saved vehicle</h2>' + (v ? '<div class="zq-veh">' + BIKE + '<div><b>' + esc(v.name) + '</b><div class="zq-sub">' + esc(v.brand) + ' ' + esc(v.model) + '</div><div class="zq-chip g" style="margin-top:6px">' + fmtN(v.mileage, 2) + ' km/l</div></div></div><div class="zq-row" style="margin-top:14px"><button class="zq-btn zq-btn-sm" data-act="edit-veh" data-id="' + v.id + '">Edit</button><button class="zq-btn zq-btn-sm" data-act="add-veh">Add vehicle</button></div>' : empty('No vehicle saved', 'Add one to calculate fuel.', '<br><button class="zq-btn" data-act="add-veh">Add vehicle</button>')) + '</div>' +
+    '<div class="zq-grid" style="align-content:start"><div class="zq-card"><h2>Your vehicle</h2>' + (v ? '<div class="zq-veh">' + BIKE + '<div><b>' + esc(v.name) + '</b><div class="zq-sub">' + esc(v.brand) + ' ' + esc(v.model) + '</div><div class="zq-chip g" style="margin-top:6px">' + fmtN(v.mileage, 2) + ' km/l</div></div></div><div class="zq-row" style="margin-top:14px"><button class="zq-btn zq-btn-sm" data-act="edit-veh" data-id="' + v.id + '">Edit</button><button class="zq-btn zq-btn-sm" data-act="add-veh">Add vehicle</button></div>' : empty('No vehicle added yet', 'Add your vehicle (type, brand, model and mileage) to calculate fuel.', '<br><button class="zq-btn" data-act="add-veh">Add vehicle</button>')) + '</div>' +
     '<div class="zq-card"><h2>Quick fuel calculator</h2><div class="zq-grid">' +
     field('Distance (km)', '<input class="zq-in" id="qfD" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 250">') +
     field('Mileage (km/l)', '<input class="zq-in" id="qfM" type="number" min="0" step="any" inputmode="decimal" value="' + (v ? v.mileage : '') + '">') +
@@ -283,8 +274,8 @@ function pgPlan(m, id) {
   if (!ui.draft) ui.draft = blankTrip();
   renderPlan(m);
 }
-function vehOptions(sel) {
-  var vs = Repo.vehicles();
+function vehOptions(sel, type) {
+  var vs = Repo.vehicles().filter(function (v) { return !type || (v.type || 'motorcycle') === type; });
   return vs.map(function (v) { return '<option value="' + v.id + '"' + (v.id === sel ? ' selected' : '') + '>' + esc(vehLabel(v)) + '</option>'; }).join('');
 }
 function locField(key, label, loc, idx) {
@@ -293,7 +284,7 @@ function locField(key, label, loc, idx) {
     (loc.lat != null ? '<span class="zq-hint zq-ok">\u2713 Located on map</span>' : (loc.name ? '<span class="zq-hint">Pick a suggestion (or press Calculate route to look it up)</span>' : '')) + '<div class="zq-sugg" hidden></div></div>';
 }
 function renderPlan(m) {
-  m = m || $('#zqMain'); var d = ui.draft, exists = !!Repo.trip(d.id), motor = d.mode === 'motorcycle';
+  m = m || $('#zqMain'); var d = ui.draft, exists = !!Repo.trip(d.id), motor = fuelMode(d.mode);
   m.innerHTML = '<div class="zq-grid" style="grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start" id="zqPlan"><form class="zq-card" id="zqForm" novalidate autocomplete="off"><h2>' + (exists ? 'Edit trip' : 'Plan a new trip') + '</h2>' +
     '<div class="zq-grid">' +
     field('Trip name (optional)', '<input class="zq-in" data-k="name" value="' + esc(d.name) + '" placeholder="Auto: start to destination">') +
@@ -310,12 +301,12 @@ function renderPlan(m) {
     '<div class="zq-grid zq-g2 keep2">' + field('Departure date', '<input class="zq-in" type="date" data-k="depart" value="' + esc(d.depart) + '">') + field('Return date', '<input class="zq-in" type="date" data-k="ret" value="' + esc(d.ret) + '"' + (d.type === 'oneday' ? ' disabled' : '') + '>') + '</div>' +
     '<div class="zq-field"><label>Trip type</label><div class="zq-seg" role="group">' + Object.keys(TYPES).map(function (k) { return '<button type="button" data-act="type" data-v="' + k + '" class="' + (d.type === k ? 'on' : '') + '">' + TYPES[k] + '</button>'; }).join('') + '</div><span class="zq-hint" id="zqDays"></span></div>' +
     '<div class="zq-grid zq-g2 keep2">' + field('Number of riders', '<input class="zq-in" type="number" min="1" step="1" inputmode="numeric" data-k="riders" value="' + esc(d.riders) + '">') + field('Accommodation', '<select class="zq-in" data-k="accom">' + ACCOM.map(function (a) { return '<option' + (a === d.accom ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>') + '</div>' +
-    (motor ? '<div class="zq-field"><label>Vehicle</label><div class="zq-row" style="flex-wrap:nowrap"><select class="zq-in" data-k="vehicleId">' + (Repo.vehicles().length ? vehOptions(d.vehicleId) : '<option value="">No vehicle saved</option>') + '</select><button type="button" class="zq-btn" data-act="add-veh">+ New</button></div><span class="zq-hint">Brand and model are chosen when you add a vehicle.</span></div>' : '') +
+    (motor ? '<div class="zq-field"><label>Vehicle</label><div class="zq-row" style="flex-wrap:nowrap"><select class="zq-in" data-k="vehicleId">' + (Repo.vehicles().filter(function (v) { return (v.type || 'motorcycle') === d.mode; }).length ? '<option value="">Choose a vehicle</option>' + vehOptions(d.vehicleId, d.mode) : '<option value="">No ' + MODES[d.mode].toLowerCase() + ' added yet</option>') + '</select><button type="button" class="zq-btn" data-act="add-veh">+ New</button></div><span class="zq-hint">You add your own vehicle: type, brand, model and mileage. Nothing is saved for you.</span></div>' : '') +
     '<div id="zqFormErr" class="zq-err" role="alert"></div>' +
     '<div class="zq-row"><button type="submit" class="zq-btn zq-btn-pri">' + (exists ? 'Save changes' : 'Save trip') + '</button>' + (exists ? '<button type="button" class="zq-btn" data-act="open-itin" data-id="' + d.id + '">Itinerary</button><button type="button" class="zq-btn" data-act="open-budget" data-id="' + d.id + '">Budget</button>' : '') + '<button type="button" class="zq-btn zq-btn-ghost" data-act="new-trip">Clear form</button></div>' +
     '</div></form><div style="position:sticky;top:84px"><div class="zq-card"><h2>Route map</h2><div class="zq-map" id="zqMap"></div><p class="zq-hint" style="margin-bottom:0">Map data \u00A9 OpenStreetMap contributors. Routing by OSRM (free public demo server).</p></div></div></div>';
   if (window.innerWidth < 960) $('#zqPlan').style.gridTemplateColumns = '1fr';
-  updDays(); updRouteInfo(); initMap();
+  updDays(); updRouteInfo(); initMap(); updSights();
 }
 function updDays() {
   var el = $('#zqDays'); if (!el || !ui.draft) return; var d = ui.draft;
@@ -335,7 +326,7 @@ function updRouteInfo() {
   el.innerHTML = h;
 }
 function allLocs(d) { return [d.start].concat(d.stops).concat([d.dest]); }
-function invalidateRoute() { ui.draft.route = null; ui.routeErr = ''; updRouteInfo(); drawMap(); }
+function invalidateRoute() { ui.draft.route = null; ui.draft.sights = null; ui.sightsErr = ''; ui.sightsBusy = false; updSights();ui.routeErr = ''; updRouteInfo(); drawMap(); }
 async function calcRoute() {
   var d = ui.draft; if (ui.routeBusy) return;
   d.stops = d.stops.filter(function (s) { return s.name.trim(); });
@@ -359,8 +350,93 @@ async function calcRoute() {
     } else { d.route = await osrm(locs); }
   } catch (e) { d.route = null; ui.routeErr = e.message || 'Something went wrong while calculating the route.'; }
   ui.routeBusy = false; renderPlanKeep();
+  if (d.route && d.route.kind === 'road') fetchSights();
 }
 function renderPlanKeep() { if (location.hash.indexOf('#/plan') === 0) { var y = window.scrollY; renderPlan(); window.scrollTo(0, y); } }
+
+
+/* ---------- sightseeing along the route (OpenStreetMap via Overpass; real mapped places only) ---------- */
+var OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+var SIGHT_KM = 2.5;
+function sightCat(t) {
+  var m = { attraction: 'Attraction', viewpoint: 'Viewpoint', museum: 'Museum', zoo: 'Zoo', theme_park: 'Theme park', gallery: 'Gallery', artwork: 'Artwork' };
+  if (t.waterway === 'waterfall' || t.natural === 'waterfall') return 'Waterfall';
+  if (t.natural) return { beach: 'Beach', peak: 'Peak', hot_spring: 'Hot spring', cave_entrance: 'Cave' }[t.natural] || 'Natural feature';
+  if (t.boundary === 'national_park') return 'National park';
+  if (t.leisure === 'nature_reserve') return 'Nature reserve';
+  if (t.historic) return 'Historic: ' + String(t.historic).replace(/_/g, ' ');
+  if (t.tourism) return m[t.tourism] || 'Attraction';
+  return 'Place';
+}
+function sightSample(g) {
+  var out = [g[0]], acc = 0, step = Math.max(8, (function () { var tot = 0; for (var i = 1; i < g.length; i++) tot += hav({ lat: g[i - 1][0], lon: g[i - 1][1] }, { lat: g[i][0], lon: g[i][1] }); return tot / 26; })());
+  for (var i = 1; i < g.length; i++) { acc += hav({ lat: g[i - 1][0], lon: g[i - 1][1] }, { lat: g[i][0], lon: g[i][1] }); if (acc >= step) { out.push(g[i]); acc = 0; } }
+  if (out[out.length - 1] !== g[g.length - 1]) out.push(g[g.length - 1]);
+  return out;
+}
+async function fetchSights() {
+  var d = ui.draft; if (!d || !d.route || d.route.kind !== 'road' || ui.sightsBusy) return;
+  var at = d.route.at; ui.sightsBusy = true; ui.sightsErr = ''; updSights();
+  try {
+    var g = d.route.geometry, sm = sightSample(g), path = sm.map(function (p) { return p[0].toFixed(4) + ',' + p[1].toFixed(4); }).join(',');
+    var around = '(around:' + (SIGHT_KM * 1000) + ',' + path + ')';
+    var q = '[out:json][timeout:25];(' +
+      'nwr' + around + '["tourism"~"^(attraction|viewpoint|museum|zoo|theme_park|gallery)$"]["name"];' +
+      'nwr' + around + '["historic"~"^(castle|fort|monument|ruins|archaeological_site|memorial|palace)$"]["name"];' +
+      'nwr' + around + '["natural"~"^(waterfall|beach|peak|hot_spring|cave_entrance)$"]["name"];' +
+      'nwr' + around + '["waterway"="waterfall"]["name"];' +
+      'nwr' + around + '["leisure"="nature_reserve"]["name"];' +
+      'nwr' + around + '["boundary"="national_park"]["name"];' +
+      ');out center tags 600;';
+    var j = null, lastErr = '';
+    for (var u = 0; u < OVERPASS.length && !j; u++) {
+      try {
+        var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 45000);
+        var res = await fetch(OVERPASS[u], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
+        clearTimeout(to);
+        if (!res.ok) { lastErr = 'HTTP ' + res.status; continue; }
+        j = await res.json();
+      } catch (e) { lastErr = e.message || 'network error'; }
+    }
+    if (!j) throw new Error('Could not reach the OpenStreetMap places service (Overpass) (' + lastErr + '). No suggestions are shown until it answers.');
+    if (!d.route || d.route.at !== at) return;
+    var cum = [0]; for (var i = 1; i < g.length; i++) cum.push(cum[i - 1] + hav({ lat: g[i - 1][0], lon: g[i - 1][1] }, { lat: g[i][0], lon: g[i][1] }));
+    var seen = {}, items = [];
+    (j.elements || []).forEach(function (el) {
+      var t = el.tags || {}, lat = el.lat != null ? el.lat : el.center && el.center.lat, lon = el.lon != null ? el.lon : el.center && el.center.lon;
+      if (!t.name || lat == null) return;
+      var key = t.name.toLowerCase(); if (seen[key]) return;
+      var best = 1e9, bi = 0, P = { lat: lat, lon: lon };
+      for (var k = 0; k < g.length; k++) { var dd = hav(P, { lat: g[k][0], lon: g[k][1] }); if (dd < best) { best = dd; bi = k; } }
+      if (best > SIGHT_KM + 0.4) return;
+      seen[key] = 1;
+      items.push({ name: t.name, cat: sightCat(t), lat: lat, lon: lon, off: Math.round(best * 10) / 10, at: Math.round(cum[bi]), feat: !!(t.wikidata || t.wikipedia), osm: el.type + '/' + el.id });
+    });
+    var total = items.length;
+    if (items.length > 30) { items.sort(function (a, b) { return (b.feat - a.feat) || (a.off - b.off); }); items = items.slice(0, 30); }
+    items.sort(function (a, b) { return a.at - b.at; });
+    d.sights = { items: items, total: total, at: new Date().toISOString(), source: 'OpenStreetMap via Overpass' };
+  } catch (e) { ui.sightsErr = e.message || 'Could not load sightseeing suggestions.'; }
+  ui.sightsBusy = false; updSights(); drawMap();
+}
+function updSights() {
+  var d = ui.draft, box = $('#zqSights'), map = $('#zqMap');
+  if (!map || !d) return;
+  if (!box) { var card = map.closest('.zq-card'); box = document.createElement('div'); box.id = 'zqSights'; box.className = 'zq-card'; box.style.marginTop = '16px'; card.parentNode.insertBefore(box, card.nextSibling); }
+  var h = '<h2>Sightseeing along the route</h2>';
+  if (!d.route) h += '<p class="zq-hint">Calculate a road route and places worth stopping at, between your start and destination, appear here automatically.</p>';
+  else if (d.route.kind !== 'road') h += '<p class="zq-hint">Sightseeing suggestions need a real road route (motorcycle, car or bus). This ' + esc(MODES[d.mode].toLowerCase()) + ' trip has no road geometry.</p>';
+  else if (ui.sightsBusy) h += '<div class="zq-row"><span class="zq-spin" style="width:18px;height:18px;border-width:2px"></span> Finding places along your route\u2026</div>';
+  else if (ui.sightsErr) h += '<div class="zq-banner bad" role="alert"><span>' + esc(ui.sightsErr) + '</span><button type="button" class="zq-btn zq-btn-sm" data-act="sights-retry">Try again</button></div>';
+  else if (d.sights) {
+    var it = d.sights.items;
+    h += it.length ? '<p class="zq-hint">' + it.length + (d.sights.total > it.length ? ' of ' + d.sights.total : '') + ' named places within ' + SIGHT_KM + ' km of the road, in the order you reach them.</p><ol class="zq-sights">' + it.map(function (x) {
+      return '<li><div class="zq-row zq-sp"><b>' + esc(x.name) + '</b><span class="zq-chip m">' + esc(x.cat) + '</span></div><div class="zq-sub">' + x.at + ' km from start \u00B7 ' + (x.off < 0.1 ? 'on the route' : x.off + ' km off the route') + ' \u00B7 <a href="https://www.openstreetmap.org/' + esc(x.osm) + '" target="_blank" rel="noopener">OpenStreetMap</a></div></li>';
+    }).join('') + '</ol>' : '<p class="zq-hint">No named sights are mapped within ' + SIGHT_KM + ' km of this road in OpenStreetMap. Nothing has been invented.</p>';
+    h += '<p class="zq-hint">Source: ' + esc(d.sights.source) + ', fetched ' + esc(d.sights.at.slice(0, 16).replace('T', ' ')) + ' UTC. Only places volunteers have mapped and named; coverage varies. Opening hours and entry fees are not included.</p>';
+  } else h += '<div><button type="button" class="zq-btn" data-act="sights-retry">Show sightseeing suggestions</button></div>';
+  box.innerHTML = h;
+}
 
 /* map */
 function destroyMap() { if (ui.map) { ui.map.remove(); ui.map = null; ui.layer = null; } }
@@ -388,6 +464,7 @@ function drawMap() {
     L.polyline(d.route.geometry, { color: '#ff7a1a', weight: 5, opacity: .9, dashArray: dashed ? '8 10' : null }).addTo(ui.layer);
     ui.map.fitBounds(L.latLngBounds(d.route.geometry), { padding: [30, 30] });
   } else if (pts.length > 1) ui.map.fitBounds(L.latLngBounds(pts), { padding: [40, 40] });
+  if (d.sights && d.sights.items) d.sights.items.forEach(function (x, i) { L.circleMarker([x.lat, x.lon], { radius: 7, color: '#0e0f11', weight: 2, fillColor: '#5fd39a', fillOpacity: 1 }).bindPopup('<b>' + esc(x.name) + '</b><br>' + esc(x.cat)).addTo(ui.layer); });
   else if (pts.length === 1) ui.map.setView(pts[0], 9);
   setTimeout(function () { if (ui.map) ui.map.invalidateSize(); }, 50);
 }
@@ -423,7 +500,7 @@ function saveDraft() {
   else if (!d.depart) err = 'Choose a departure date.';
   else if (!d.ret || d.ret < d.depart) err = 'The return date must be on or after the departure date.';
   else if (!(parseInt(d.riders, 10) >= 1)) err = 'Number of riders must be at least 1.';
-  else if (d.mode === 'motorcycle' && !Repo.vehicle(d.vehicleId)) err = 'Choose or add a vehicle for a motorcycle trip.';
+  else if (fuelMode(d.mode) && !Repo.vehicle(d.vehicleId)) err = 'Add your ' + MODES[d.mode].toLowerCase() + ' (type, brand, model, mileage) with the + New button, then choose it.';
   if (err) { $('#zqFormErr').textContent = err; $('#zqFormErr').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   d.riders = parseInt(d.riders, 10);
   if (!d.name.trim()) d.name = shortName(d.start.name) + ' to ' + shortName(d.dest.name);
@@ -440,7 +517,7 @@ function tripSelect(id, sel, withNone) {
   return '<select class="zq-in" id="' + id + '" aria-label="Trip">' + (withNone ? '<option value="">No trip, enter manually</option>' : '') + Repo.trips().map(function (t) { return '<option value="' + t.id + '"' + (t.id === sel ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select>';
 }
 function pgFuel(m) {
-  var t = activeTrip(), v = t ? tripVeh(t) : Repo.vehicle(db.defaultVehicleId);
+  var t = activeTrip(), v = t ? tripVeh(t) : null;
   var st = { km: t && t.route ? tripKm(t) : '', mil: v ? v.mileage : '', price: t ? tripPetrol(t) : db.petrol, vid: v ? v.id : '' };
   m.innerHTML = '<div class="zq-grid zq-g2" style="align-items:start"><div class="zq-card"><h2>Fuel calculator</h2><div class="zq-grid">' +
     field('Load from a trip', tripSelect('fT', t ? t.id : '', true)) +
@@ -483,8 +560,8 @@ function pgBudget(m) {
   function form() {
     var b = t.budget, B = budgetOf(t);
     $('#bF').innerHTML =
-      field('Fuel (automatic)', '<input class="zq-in" readonly value="' + (t.mode === 'motorcycle' ? money(B.rows.fuel) : 'Not applicable for ' + MODES[t.mode].toLowerCase()) + '">') +
-      (t.mode === 'motorcycle' ? '<div class="zq-hint" style="margin-top:-8px">' + (B.fuelInfo.ok && t.route ? fmtN(tripKm(t), 1) + ' km \u00F7 ' + fmtN(tripMileage(t), 2) + ' km/l \u00D7 \u20B9' + fmtN(tripPetrol(t), 2) + '/l. <a href="#/fuel">Change in Fuel Calculator</a>' : 'Needs a routed distance and a vehicle mileage. <a href="#/plan/' + t.id + '">Open trip</a>') + '</div>' : '') +
+      field('Fuel (automatic)', '<input class="zq-in" readonly value="' + (fuelMode(t.mode) ? money(B.rows.fuel) : 'Not applicable for ' + MODES[t.mode].toLowerCase()) + '">') +
+      (fuelMode(t.mode) ? '<div class="zq-hint" style="margin-top:-8px">' + (B.fuelInfo.ok && t.route ? fmtN(tripKm(t), 1) + ' km \u00F7 ' + fmtN(tripMileage(t), 2) + ' km/l \u00D7 \u20B9' + fmtN(tripPetrol(t), 2) + '/l. <a href="#/fuel">Change in Fuel Calculator</a>' : 'Needs a routed distance and a vehicle mileage. <a href="#/plan/' + t.id + '">Open trip</a>') + '</div>' : '') +
       field('Accommodation per night (\u20B9)', '<div class="zq-pre"><i>\u20B9</i><input class="zq-in" type="number" min="0" step="any" inputmode="decimal" data-b="accPerNight" value="' + (b.accPerNight || '') + '" placeholder="0"></div>') +
       '<div class="zq-hint" style="margin-top:-8px">\u00D7 ' + B.nights + ' night' + (B.nights === 1 ? '' : 's') + ' from your trip dates</div>' +
       field('Food per person per day (\u20B9)', '<div class="zq-pre"><i>\u20B9</i><input class="zq-in" type="number" min="0" step="any" inputmode="decimal" data-b="foodPerPersonDay" value="' + (b.foodPerPersonDay || '') + '" placeholder="0"></div>') +
@@ -492,7 +569,7 @@ function pgBudget(m) {
       field('Tolls, total (\u20B9)', '<div class="zq-pre"><i>\u20B9</i><input class="zq-in" type="number" min="0" step="any" inputmode="decimal" data-b="tolls" value="' + (b.tolls || '') + '" placeholder="0"></div>') +
       field('Parking, total (\u20B9)', '<div class="zq-pre"><i>\u20B9</i><input class="zq-in" type="number" min="0" step="any" inputmode="decimal" data-b="parking" value="' + (b.parking || '') + '" placeholder="0"></div>') +
       field('Other expenses, total (\u20B9)', '<div class="zq-pre"><i>\u20B9</i><input class="zq-in" type="number" min="0" step="any" inputmode="decimal" data-b="other" value="' + (b.other || '') + '" placeholder="0"></div>') +
-      (t.mode !== 'motorcycle' ? '<div class="zq-hint">Add tickets or fares under Other expenses.</div>' : '');
+      (!fuelMode(t.mode) ? '<div class="zq-hint">Add tickets or fares under Other expenses.</div>' : '');
     $$('[data-b]', $('#bF')).forEach(function (i) { i.addEventListener('input', function () { t.budget[i.dataset.b] = i.value === '' ? 0 : Math.max(0, num(i.value)); out(); persist(); Repo.saveTrip(t); }); });
   }
   function out() {
@@ -558,7 +635,7 @@ function pgSettings(m) {
     '<div class="zq-hint">Set this to the price at your pump. It is used for fuel cost on trips without their own price.</div><div><button class="zq-btn zq-btn-pri" data-act="save-settings">Save</button></div></div></div>' +
     '<div class="zq-card"><h2>Data on this device</h2><p class="zq-sub">Trips and vehicles are stored in this browser (localStorage). Export a backup before clearing browser data.</p><div class="zq-row"><button class="zq-btn" data-act="export-data">Export backup (JSON)</button><label class="zq-btn" style="cursor:pointer">Import backup<input type="file" id="sImp" accept="application/json,.json" hidden></label><button class="zq-btn zq-btn-bad" data-act="reset-data">Reset to sample data</button></div></div></div>' +
     '<div class="zq-card"><div class="zq-row zq-sp" style="margin-bottom:12px"><h2 style="margin:0">Vehicles</h2><button class="zq-btn zq-btn-pri zq-btn-sm" data-act="add-veh">+ Add vehicle</button></div>' +
-    (Repo.vehicles().length ? Repo.vehicles().map(function (v) { return '<div class="zq-card" style="margin-bottom:10px;background:#18191c"><div class="zq-row zq-sp"><div class="zq-veh">' + BIKE + '<div><b>' + esc(v.name) + '</b><div class="zq-sub">' + esc(v.brand) + ' ' + esc(v.model) + ' \u00B7 ' + fmtN(v.mileage, 2) + ' km/l</div>' + (v.id === db.defaultVehicleId ? '<span class="zq-chip g">Default</span>' : '') + '</div></div><div class="zq-row"><button class="zq-btn zq-btn-sm" data-act="edit-veh" data-id="' + v.id + '">Edit</button>' + (v.id !== db.defaultVehicleId ? '<button class="zq-btn zq-btn-sm" data-act="def-veh" data-id="' + v.id + '">Make default</button>' : '') + '<button class="zq-btn zq-btn-sm zq-btn-bad" data-act="del-veh" data-id="' + v.id + '">Delete</button></div></div></div>'; }).join('') : empty('No vehicles', 'Add a vehicle to use it in trips and fuel maths.')) + '</div></div>';
+    (Repo.vehicles().length ? Repo.vehicles().map(function (v) { return '<div class="zq-card" style="margin-bottom:10px;background:#18191c"><div class="zq-row zq-sp"><div class="zq-veh">' + BIKE + '<div><b>' + esc(v.name) + '</b><div class="zq-sub">' + esc(v.brand) + ' ' + esc(v.model) + ' \u00B7 ' + fmtN(v.mileage, 2) + ' km/l</div>' + '<span class="zq-chip m">' + (VTYPES[v.type || 'motorcycle']) + '</span>' + '</div></div><div class="zq-row"><button class="zq-btn zq-btn-sm" data-act="edit-veh" data-id="' + v.id + '">Edit</button>' + '' + '<button class="zq-btn zq-btn-sm zq-btn-bad" data-act="del-veh" data-id="' + v.id + '">Delete</button></div></div></div>'; }).join('') : empty('No vehicles', 'Add a vehicle to use it in trips and fuel maths.')) + '</div></div>';
   $('#sImp').addEventListener('change', function (e) {
     var f = e.target.files[0]; if (!f) return; var rd = new FileReader();
     rd.onload = function () {
@@ -567,26 +644,35 @@ function pgSettings(m) {
     }; rd.readAsText(f); e.target.value = '';
   });
 }
-function vehModal(id) {
-  var v = id ? Repo.vehicle(id) : null, brand = v ? v.brand : 'Royal Enfield';
-  modal('<h2>' + (v ? 'Edit vehicle' : 'Add vehicle') + '</h2><form id="vF" class="zq-grid" novalidate>' +
-    field('Brand', '<select class="zq-in" id="vB">' + Object.keys(BRANDS).map(function (b) { return '<option' + (b === brand ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>') +
-    '<div id="vMw"></div>' + field('Vehicle name', '<input class="zq-in" id="vN" value="' + esc(v ? v.name : '') + '" placeholder="Auto from brand and model">') +
-    field('Mileage (km per litre)', '<input class="zq-in" id="vM" type="number" min="0.1" step="any" inputmode="decimal" value="' + (v ? v.mileage : '') + '" placeholder="e.g. 36">') +
+function vehModal(id, preType) {
+  var v = id ? Repo.vehicle(id) : null, vt = v ? (v.type || 'motorcycle') : (preType || 'motorcycle'), brand = v ? v.brand : '';
+  modal('<h2>' + (v ? 'Edit vehicle' : 'Add your vehicle') + '</h2><form id="vF" class="zq-grid" novalidate>' +
+    field('Vehicle type', '<select class="zq-in" id="vT">' + Object.keys(VTYPES).map(function (k) { return '<option value="' + k + '"' + (k === vt ? ' selected' : '') + '>' + VTYPES[k] + '</option>'; }).join('') + '</select>') +
+    '<div id="vBw"></div><div id="vMw"></div>' + field('Vehicle name (optional)', '<input class="zq-in" id="vN" value="' + esc(v ? v.name : '') + '" placeholder="Auto from brand and model">') +
+    field('Mileage (km per litre)', '<input class="zq-in" id="vM" type="number" min="0.1" step="any" inputmode="decimal" value="' + (v ? v.mileage : '') + '" placeholder="Your real-world km/l">') +
     '<div class="zq-err" id="vE" role="alert"></div><div class="zq-row" style="justify-content:flex-end"><button type="button" class="zq-btn" data-act="close-modal">Cancel</button><button class="zq-btn zq-btn-pri" type="submit">' + (v ? 'Save' : 'Add vehicle') + '</button></div></form>');
+  function brands() {
+    var t = $('#vT').value, B = brandsFor(t), keys = Object.keys(B), cur = $('#vB') ? $('#vB').value : brand;
+    if (keys.indexOf(cur) < 0) cur = '';
+    $('#vBw').innerHTML = field('Brand', '<select class="zq-in" id="vB"><option value="">Choose a brand</option>' + keys.map(function (b) { return '<option' + (b === cur ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>');
+    $('#vB').addEventListener('change', models); models();
+  }
   function models() {
-    var b = $('#vB').value, list = BRANDS[b], cur = v && v.brand === b ? v.model : '';
+    var t = $('#vT').value, b = $('#vB').value, list = b ? brandsFor(t)[b] : null, cur = v && v.brand === b && (v.type || 'motorcycle') === t ? v.model : '';
+    if (!b) { $('#vMw').innerHTML = ''; return; }
     $('#vMw').innerHTML = list.length ? field('Model', '<select class="zq-in" id="vMo">' + list.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '<option value="__o">Other model\u2026</option></select><input class="zq-in" id="vMt" hidden placeholder="Model name" style="margin-top:8px">') : field('Model', '<input class="zq-in" id="vMt" value="' + esc(cur) + '" placeholder="Model name">');
     var s = $('#vMo'); if (s) s.addEventListener('change', function () { $('#vMt').hidden = s.value !== '__o'; });
   }
-  $('#vB').addEventListener('change', models); models();
+  $('#vT').addEventListener('change', function () { $('#vB') && ($('#vB').value = ''); brands(); });
+  brands();
   $('#vF').addEventListener('submit', function (e) {
-    e.preventDefault(); var b = $('#vB').value, s = $('#vMo'), model = s && s.value !== '__o' ? s.value : ($('#vMt').value || '').trim(), mil = num($('#vM').value);
+    e.preventDefault(); var t = $('#vT').value, b = $('#vB').value, s = $('#vMo'), model = s && s.value !== '__o' ? s.value : ($('#vMt') ? ($('#vMt').value || '').trim() : ''), mil = num($('#vM').value);
+    if (!b) { $('#vE').textContent = 'Choose a brand.'; return; }
     if (!model) { $('#vE').textContent = 'Enter the model.'; return; }
     if (!(mil > 0)) { $('#vE').textContent = 'Mileage must be greater than 0 km/l.'; return; }
-    var nv = { id: v ? v.id : uid(), brand: b, model: model, name: $('#vN').value.trim() || (b === 'Other' ? model : b + ' ' + model), mileage: mil };
+    var nv = { id: v ? v.id : uid(), type: t, brand: b, model: model, name: $('#vN').value.trim() || (b === 'Other' ? model : b + ' ' + model), mileage: mil };
     Repo.saveVehicle(nv); closeModal(); toast('Vehicle saved.');
-    if (ui.draft && ui.draft.mode === 'motorcycle' && (!v || ui.draft.vehicleId === nv.id || !Repo.vehicle(ui.draft.vehicleId))) ui.draft.vehicleId = nv.id;
+    if (ui.draft && ui.draft.mode === t && (!v || ui.draft.vehicleId === nv.id || !Repo.vehicle(ui.draft.vehicleId))) ui.draft.vehicleId = nv.id;
     route();
   });
 }
@@ -596,8 +682,8 @@ function exportPdf(id) {
   var t = Repo.trip(id); if (!t) return; var B = budgetOf(t), v = tripVeh(t);
   var h = '<h1>' + esc(t.name) + '</h1><div>' + esc(tripLine(t)) + '</div><div>' + fmtDate(t.depart) + (t.ret !== t.depart ? ' to ' + fmtDate(t.ret) : '') + ' \u00B7 ' + MODES[t.mode] + ' \u00B7 ' + TYPES[t.type] + ' \u00B7 ' + t.riders + ' rider' + (t.riders > 1 ? 's' : '') + '</div>' +
     '<h2>Overview</h2><table><tr><td>Distance</td><td class="r">' + (t.route ? fmtN(tripKm(t), 1) + ' km' + (t.roundTrip ? ' (round trip)' : '') + ' \u00B7 ' + (t.route.kind === 'road' ? 'OSRM road distance' : t.route.kind === 'air' ? 'great-circle distance' : 'rail distance entered by rider') : 'Route not calculated') + '</td></tr>' +
-    (t.mode === 'motorcycle' ? '<tr><td>Vehicle</td><td class="r">' + esc(v ? vehLabel(v) : '-') + '</td></tr>' : '') + '<tr><td>Accommodation</td><td class="r">' + esc(t.accom) + '</td></tr></table>' +
-    '<h2>Budget</h2><table><tr><td>Fuel' + (t.mode === 'motorcycle' && B.fuelInfo.ok ? ' (' + fmtN(r2(B.fuelInfo.l), 2) + ' l at \u20B9' + fmtN(tripPetrol(t), 2) + '/l)' : '') + '</td><td class="r">' + money(B.rows.fuel) + '</td></tr><tr><td>Accommodation (' + B.nights + ' night' + (B.nights === 1 ? '' : 's') + ')</td><td class="r">' + money(B.rows.acc) + '</td></tr><tr><td>Food</td><td class="r">' + money(B.rows.food) + '</td></tr><tr><td>Tolls</td><td class="r">' + money(B.rows.tolls) + '</td></tr><tr><td>Parking</td><td class="r">' + money(B.rows.parking) + '</td></tr><tr><td>Other</td><td class="r">' + money(B.rows.other) + '</td></tr><tr><td><b>Total</b></td><td class="r"><b>' + money(B.total) + '</b></td></tr><tr><td>Per rider</td><td class="r">' + money(B.perRider) + '</td></tr></table>' +
+    (fuelMode(t.mode) ? '<tr><td>Vehicle</td><td class="r">' + esc(v ? vehLabel(v) : '-') + '</td></tr>' : '') + '<tr><td>Accommodation</td><td class="r">' + esc(t.accom) + '</td></tr></table>' +
+    '<h2>Budget</h2><table><tr><td>Fuel' + (fuelMode(t.mode) && B.fuelInfo.ok ? ' (' + fmtN(r2(B.fuelInfo.l), 2) + ' l at \u20B9' + fmtN(tripPetrol(t), 2) + '/l)' : '') + '</td><td class="r">' + money(B.rows.fuel) + '</td></tr><tr><td>Accommodation (' + B.nights + ' night' + (B.nights === 1 ? '' : 's') + ')</td><td class="r">' + money(B.rows.acc) + '</td></tr><tr><td>Food</td><td class="r">' + money(B.rows.food) + '</td></tr><tr><td>Tolls</td><td class="r">' + money(B.rows.tolls) + '</td></tr><tr><td>Parking</td><td class="r">' + money(B.rows.parking) + '</td></tr><tr><td>Other</td><td class="r">' + money(B.rows.other) + '</td></tr><tr><td><b>Total</b></td><td class="r"><b>' + money(B.total) + '</b></td></tr><tr><td>Per rider</td><td class="r">' + money(B.perRider) + '</td></tr></table>' +
     '<h2>Itinerary</h2>' + (t.itinerary.length ? t.itinerary.map(function (d, i) {
       var a = arrival(d, t); return '<div class="day"><b>Day ' + (i + 1) + ' \u00B7 ' + fmtDay(d.date) + '</b><table><tr><td>Start</td><td>' + esc(d.startTime) + '</td><td>Destination</td><td>' + esc(d.dest || '-') + '</td></tr><tr><td>Distance</td><td>' + fmtN(num(d.distanceKm), 1) + ' km</td><td>Est. arrival</td><td>' + a.text + '</td></tr><tr><td>Stops</td><td colspan="3">' + (d.stops && d.stops.length ? d.stops.map(esc).join(', ') : '-') + '</td></tr><tr><td>Breaks</td><td colspan="3">' + (d.breaks && d.breaks.length ? d.breaks.map(function (b) { return esc(b.label) + ' (' + num(b.min) + ' min)'; }).join(', ') : '-') + '</td></tr><tr><td>Night stay</td><td colspan="3">' + esc(d.night || '-') + '</td></tr></table></div>';
     }).join('') : '<div>No days planned.</div>') +
@@ -616,7 +702,7 @@ var ACT = {
   'del-trip': function (b) { var t = Repo.trip(b.dataset.id); confirmBox('Delete this trip?', '"' + t.name + '" will be removed from this device. This cannot be undone.', 'Delete trip', function () { Repo.removeTrip(t.id); if (ui.draft && ui.draft.id === t.id) ui.draft = null; toast('Trip deleted.'); route(); }); },
   'pdf': function (b) { exportPdf(b.dataset.id); },
   'close-modal': closeModal,
-  'mode': function (b) { var d = ui.draft; if (d.mode !== b.dataset.v) { d.mode = b.dataset.v; invalidateRoute(); renderPlanKeep(); } },
+  'mode': function (b) { var d = ui.draft; if (d.mode !== b.dataset.v) { d.mode = b.dataset.v; var cv = Repo.vehicle(d.vehicleId); if (!cv || (cv.type || 'motorcycle') !== d.mode) d.vehicleId = ''; invalidateRoute(); renderPlanKeep(); } },
   'type': function (b) {
     var d = ui.draft, v = b.dataset.v; d.type = v;
     if (v === 'oneday') d.ret = d.depart; else if (v === 'weekend' && (!d.ret || d.ret <= d.depart || daysBetween(d.depart, d.ret) > 2)) d.ret = addDays(d.depart, 1); else if (v === 'multi' && (!d.ret || d.ret <= d.depart)) d.ret = addDays(d.depart, 2);
@@ -627,13 +713,13 @@ var ACT = {
   'stop-up': function (b) { var s = ui.draft.stops, i = +b.dataset.i; s.splice(i - 1, 0, s.splice(i, 1)[0]); invalidateRoute(); renderPlanKeep(); },
   'stop-dn': function (b) { var s = ui.draft.stops, i = +b.dataset.i; s.splice(i + 1, 0, s.splice(i, 1)[0]); invalidateRoute(); renderPlanKeep(); },
   'calc-route': calcRoute,
-  'add-veh': function () { vehModal(); },
+  'add-veh': function () { vehModal(null, ui.draft && location.hash.indexOf('#/plan') === 0 && fuelMode(ui.draft.mode) ? ui.draft.mode : null); },
+  'sights-retry': function () { fetchSights(); },
   'edit-veh': function (b) { vehModal(b.dataset.id); },
-  'def-veh': function (b) { db.defaultVehicleId = b.dataset.id; persist(); toast('Default vehicle updated.'); route(); },
   'del-veh': function (b) { var v = Repo.vehicle(b.dataset.id); confirmBox('Delete vehicle?', v.name + ' will be removed. Trips using it will need another vehicle selected.', 'Delete', function () { Repo.removeVehicle(v.id); toast('Vehicle deleted.'); route(); }); },
   'save-settings': function () { var p = num($('#sP').value); if (!(p > 0)) { toast('Enter a petrol price above 0.', 1); return; } db.rider = $('#sN').value.trim() || 'Rider'; db.petrol = p; persist(); toast('Settings saved.'); },
   'export-data': function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' })); a.download = 'ridemate-backup-' + todayISO() + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); },
-  'reset-data': function () { confirmBox('Reset everything?', 'All your trips and vehicles on this device are replaced by the sample data.', 'Reset', function () { db = seedDb(); persist(); ui.draft = null; toast('Sample data restored.'); route(); }); },
+  'reset-data': function () { confirmBox('Reset everything?', 'All your trips and vehicles on this device will be deleted.', 'Reset', function () { db = seedDb(); persist(); ui.draft = null; toast('Sample data restored.'); route(); }); },
   'save-price-default': function () { var p = num($('#fP').value); if (!(p > 0)) { toast('Enter a petrol price above 0.', 1); return; } db.petrol = p; persist(); toast('Default petrol price saved.'); },
   'save-price-trip': function () { var t = Repo.trip($('#fT').value), p = num($('#fP').value); if (!t || !(p > 0)) { toast('Pick a trip and a price above 0.', 1); return; } t.petrol = p; Repo.saveTrip(t); toast('Price applied to this trip.'); },
   'save-mileage': function () { var v = Repo.vehicle($('#fV').value), x = num($('#fM').value); if (!v || !(x > 0)) { toast('Pick a vehicle and a mileage above 0.', 1); return; } v.mileage = x; Repo.saveVehicle(v); toast('Vehicle mileage updated.'); },
@@ -674,6 +760,6 @@ window.addEventListener('hashchange', route);
 
 /* ---------- boot ---------- */
 db = Store.load();
-if (!db || !db.trips || !db.vehicles) { db = seedDb(); persist(); }
+if (!db || !db.trips || !db.vehicles) { db = seedDb(); persist(); } else if (db.v !== 2) { db = migrateDb(db); persist(); }
 route();
 })();

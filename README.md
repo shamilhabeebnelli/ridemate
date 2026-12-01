@@ -6,15 +6,17 @@ Touring trip planner for riders: real road routes, fuel cost, budget and day-wis
 
 ## Features
 - Dashboard with trip totals, recent trips, saved vehicle and a quick fuel calculator
-- Plan a trip: start, destination, multiple sightseeing stops, dates, riders, vehicle (brand and model), accommodation, trip type
+- Plan a trip: start, destination, multiple sightseeing stops, dates, riders, vehicle, accommodation, trip type
 - Leaflet + OpenStreetMap map with markers and the routed path
 - Real road distance and geometry from OSRM. If routing is down, a clear error is shown and no distance is invented
 - Place search through Nominatim (OpenStreetMap). No API keys, no paid services
-- Modes: motorcycle and bus (road route), flight (great-circle distance), train (rail distance you enter)
+- Modes: motorcycle, car and bus (road route), flight (great-circle distance), train (rail distance you enter)
+- Sightseeing along the route: for road trips, named places mapped in OpenStreetMap within 2.5 km of the road, in route order (via the free Overpass service; coverage varies, nothing is invented)
+- Vehicles: no preset vehicle. You add your own (type, brand, model, mileage); trip vehicle choices are filtered by mode
 - Fuel calculator: fuel = distance / mileage, cost = fuel x petrol price
 - Trip budget: fuel, accommodation, food, tolls, parking, other, with an automatic total
 - Day-wise itinerary with start time, stops, breaks, distance, estimated arrival and night stay
-- My Trips: create, edit, delete, duplicate. Sample trips use real OSRM distances
+- My Trips: create, edit, delete, duplicate.
 - PDF export of the itinerary (browser print to PDF)
 - Backup and restore as JSON
 

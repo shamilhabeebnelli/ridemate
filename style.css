@@ -156,3 +156,5 @@ body{background:#fff!important;color:#000}
 .zq-print .day{break-inside:avoid;margin-bottom:10px}
 .zq-print .foot{margin-top:20px;color:#777;font-size:11px}
 }
+.zq-sights{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-height:460px;overflow:auto}
+.zq-sights li{padding:10px 12px;background:#18191c;border:1px solid var(--line);border-radius:10px}
