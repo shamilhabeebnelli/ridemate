@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RideMate | Touring trip planner</title>
+<meta name="description" content="Plan rides and tours: real road routes, fuel cost, budget and day-wise itineraries.">
+<meta name="theme-color" content="#121214">
+<link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="zq-app" id="zqApp">
+  <aside class="zq-side" id="zqSide" aria-label="Main navigation">
+    <a class="zq-brand" href="#/dashboard"><img src="logo.svg?v=1" width="38" height="38" alt=""><span>Ride<b>Mate</b></span></a>
+    <nav class="zq-nav" id="zqNav"></nav>
+    <div class="zq-side-foot">Copyright, strictly prohibited</div>
+  </aside>
+  <div class="zq-scrim" id="zqScrim"></div>
+  <div class="zq-body">
+    <header class="zq-top">
+      <button class="zq-burger" id="zqBurger" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <a class="zq-brand zq-brand-m" href="#/dashboard"><img src="logo.svg?v=1" width="30" height="30" alt=""><span>Ride<b>Mate</b></span></a>
+      <h1 class="zq-title" id="zqTitle">Dashboard</h1>
+      <button class="zq-btn zq-btn-pri zq-top-cta" data-act="new-trip">+ New trip</button>
+    </header>
+    <main class="zq-main" id="zqMain" tabindex="-1"><div class="zq-boot"><div class="zq-spin"></div><p>Loading RideMate…</p></div></main>
+  </div>
+</div>
+<div class="zq-toasts" id="zqToasts" aria-live="polite"></div>
+<div class="zq-modal-host" id="zqModal"></div>
+<div id="zqPrint" class="zq-print"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="seed.js?v=1"></script>
+<script src="app.js?v=1" defer></script>
+<noscript>RideMate needs JavaScript.</noscript>
+</body>
+</html>
