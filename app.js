@@ -360,7 +360,7 @@ function renderPlanKeep() { if (location.hash.indexOf('#/plan') === 0) { var y =
 
 
 /* ---------- sightseeing along the route (OpenStreetMap via Overpass; real mapped places only) ---------- */
-var OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+var OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 var SIGHT_KM = 2.5;
 function sightCat(t) {
   var m = { attraction: 'Attraction', viewpoint: 'Viewpoint', museum: 'Museum', zoo: 'Zoo', theme_park: 'Theme park', gallery: 'Gallery', artwork: 'Artwork' };
@@ -422,6 +422,24 @@ async function fetchSights() {
     d.sights = { items: items, total: total, at: new Date().toISOString(), source: 'OpenStreetMap via Overpass' };
   } catch (e) { ui.sightsErr = e.message || 'Could not load sightseeing suggestions.'; }
   ui.sightsBusy = false; updSights(); drawMap();
+}
+
+function stopPicker() {
+  var d = ui.draft, h = '<h2>Add sightseeing stops</h2>';
+  var have = {}; d.stops.forEach(function (x) { have[(x.name || '').toLowerCase()] = 1; });
+  if (!d.route) h += '<p class="zq-hint">Calculate a road route first (start and destination), then the best mapped sights along it appear here to tick.</p>';
+  else if (d.route.kind !== 'road') h += '<p class="zq-hint">Suggestions need a road route (motorcycle, car or bus).</p>';
+  else if (ui.sightsBusy) h += '<div class="zq-row"><span class="zq-spin" style="width:18px;height:18px;border-width:2px"></span> Finding places along your route\u2026 reopen this in a moment.</div>';
+  else if (ui.sightsErr) h += '<div class="zq-banner bad" role="alert"><span>' + esc(ui.sightsErr) + '</span></div><div style="margin-top:10px"><button type="button" class="zq-btn zq-btn-sm" data-act="sights-retry-close">Try again</button></div>';
+  else if (d.sights && d.sights.items.length) {
+    h += '<p class="zq-hint">Tick the places you want as stops. Listed in the order you reach them (real places from OpenStreetMap).</p><div class="zq-pick" id="zqPick">' + d.sights.items.map(function (x, i) {
+      var on = have[x.name.toLowerCase()];
+      return '<label class="zq-pickrow' + (on ? ' on' : '') + '"><input type="checkbox" data-pi="' + i + '"' + (on ? ' checked disabled' : '') + '><span><b>' + esc(x.name) + '</b><small>' + esc(x.cat) + ' \u00B7 ' + x.at + ' km from start' + (x.off >= 0.1 ? ' \u00B7 ' + x.off + ' km off route' : '') + (on ? ' \u00B7 already added' : '') + '</small></span></label>';
+    }).join('') + '</div>';
+  } else if (d.sights) h += '<p class="zq-hint">No named sights are mapped along this road in OpenStreetMap. Nothing has been invented. You can still type a stop.</p>';
+  else h += '<div><button type="button" class="zq-btn" data-act="sights-retry-close">Find sights along the route</button></div>';
+  h += '<div class="zq-row zq-sp" style="margin-top:14px"><button type="button" class="zq-btn zq-btn-sm" data-act="stop-manual">Type a stop instead</button><div class="zq-row"><button type="button" class="zq-btn zq-btn-sm" data-act="modal-close">Close</button>' + (d.sights && d.sights.items.length ? '<button type="button" class="zq-btn" data-act="stop-pick-add">Add selected</button>' : '') + '</div></div>';
+  modal(h);
 }
 function updSights() {
   var d = ui.draft, box = $('#zqSights'), map = $('#zqMap');
@@ -637,7 +655,7 @@ function pgSettings(m) {
   m.innerHTML = '<div class="zq-grid zq-g2" style="align-items:start"><div class="zq-grid"><div class="zq-card"><h2>Profile and defaults</h2><div class="zq-grid">' +
     field('Your name', '<input class="zq-in" id="sN" value="' + esc(db.rider) + '">') + field('Default petrol price (\u20B9 per litre)', '<input class="zq-in" id="sP" type="number" min="0" step="any" inputmode="decimal" value="' + db.petrol + '">') +
     '<div class="zq-hint">Set this to the price at your pump. It is used for fuel cost on trips without their own price.</div><div><button class="zq-btn zq-btn-pri" data-act="save-settings">Save</button></div></div></div>' +
-    '<div class="zq-card"><h2>Data on this device</h2><p class="zq-sub">Trips and vehicles are stored in this browser (localStorage). Export a backup before clearing browser data.</p><div class="zq-row"><button class="zq-btn" data-act="export-data">Export backup (JSON)</button><label class="zq-btn" style="cursor:pointer">Import backup<input type="file" id="sImp" accept="application/json,.json" hidden></label><button class="zq-btn zq-btn-bad" data-act="reset-data">Reset to sample data</button></div></div></div>' +
+    '<div class="zq-card"><h2>Data on this device</h2><p class="zq-sub">Trips and vehicles are stored in this browser (localStorage). Export a backup before clearing browser data.</p><div class="zq-row"><button class="zq-btn" data-act="export-data">Export backup (JSON)</button><label class="zq-btn" style="cursor:pointer">Import backup<input type="file" id="sImp" accept="application/json,.json" hidden></label></div></div></div>' +
     '<div class="zq-card"><div class="zq-row zq-sp" style="margin-bottom:12px"><h2 style="margin:0">Vehicles</h2><button class="zq-btn zq-btn-pri zq-btn-sm" data-act="add-veh">+ Add vehicle</button></div>' +
     (Repo.vehicles().length ? Repo.vehicles().map(function (v) { return vehCard(v, '<button class="zq-btn zq-btn-sm" data-act="edit-veh" data-id="' + v.id + '">Edit</button><button class="zq-btn zq-btn-sm zq-btn-bad" data-act="del-veh" data-id="' + v.id + '">Delete</button>'); }).join('') : empty('No vehicles', 'Add a vehicle to use it in trips and fuel maths.')) + '</div></div>';
   $('#sImp').addEventListener('change', function (e) {
@@ -712,7 +730,11 @@ var ACT = {
     if (v === 'oneday') d.ret = d.depart; else if (v === 'weekend' && (!d.ret || d.ret <= d.depart || daysBetween(d.depart, d.ret) > 2)) d.ret = addDays(d.depart, 1); else if (v === 'multi' && (!d.ret || d.ret <= d.depart)) d.ret = addDays(d.depart, 2);
     renderPlanKeep();
   },
-  'stop-add': function () { ui.draft.stops.push({ name: '' }); invalidateRoute(); renderPlanKeep(); setTimeout(function () { var l = $$('[data-loc=stop]'); if (l.length) l[l.length - 1].focus(); }, 30); },
+  'stop-add': function () { stopPicker(); },
+  'modal-close': function () { closeModal(); },
+  'stop-manual': function () { closeModal(); ui.draft.stops.push({ name: '' }); invalidateRoute(); renderPlanKeep(); setTimeout(function () { var l = $$('[data-loc=stop]'); if (l.length) l[l.length - 1].focus(); }, 30); },
+  'sights-retry-close': function () { closeModal(); fetchSights(); },
+  'stop-pick-add': function () { var d = ui.draft, items = d.sights ? d.sights.items : [], n = 0; $$('#zqPick input:checked:not(:disabled)').forEach(function (c) { var x = items[+c.dataset.pi]; if (x) { d.stops.push({ name: x.name, lat: x.lat, lon: x.lon }); n++; } }); closeModal(); if (!n) return; invalidateRoute(); renderPlanKeep(); toast(n + (n === 1 ? ' stop added. Calculate the route again to include it.' : ' stops added. Calculate the route again to include them.')); },
   'stop-rm': function (b) { ui.draft.stops.splice(+b.dataset.i, 1); invalidateRoute(); renderPlanKeep(); },
   'stop-up': function (b) { var s = ui.draft.stops, i = +b.dataset.i; s.splice(i - 1, 0, s.splice(i, 1)[0]); invalidateRoute(); renderPlanKeep(); },
   'stop-dn': function (b) { var s = ui.draft.stops, i = +b.dataset.i; s.splice(i + 1, 0, s.splice(i, 1)[0]); invalidateRoute(); renderPlanKeep(); },

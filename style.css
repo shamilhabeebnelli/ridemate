@@ -162,3 +162,9 @@ body{background:#fff!important;color:#000}
 .zq-vcard{position:relative;margin-bottom:12px;padding:16px;border-radius:14px;background:linear-gradient(135deg,rgba(255,122,26,.16),rgba(255,122,26,.03) 55%),#18191c;border:1px solid rgba(255,122,26,.35);box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .zq-vcard .zq-veh svg{width:52px;height:52px}
 .zq-vcard b{font-size:16px}
+
+.zq-pick{display:grid;gap:8px;max-height:52vh;overflow:auto;margin-top:8px}
+.zq-pickrow{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#18191c;cursor:pointer}
+.zq-pickrow.on{border-color:rgba(255,122,26,.5);opacity:.7}
+.zq-pickrow input{margin-top:4px;width:18px;height:18px;accent-color:#ff7a1a}
+.zq-pickrow b{display:block}.zq-pickrow small{color:var(--mut)}
