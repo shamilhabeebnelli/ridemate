@@ -380,6 +380,7 @@ function renderPlanKeep() { if (location.hash.indexOf('#/plan') === 0) { var y =
 var OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 var SIGHT_KM = 2.5;
 function sightCat(t) {
+  if (t._d) return String(t._d).replace(/^./, function (c) { return c.toUpperCase(); }).slice(0, 48);
   var m = { attraction: 'Attraction', viewpoint: 'Viewpoint', museum: 'Museum', zoo: 'Zoo', theme_park: 'Theme park', gallery: 'Gallery', artwork: 'Artwork' };
   if (t.waterway === 'waterfall' || t.natural === 'waterfall') return 'Waterfall';
   if (t.natural) return { beach: 'Beach', peak: 'Peak', hot_spring: 'Hot spring', cave_entrance: 'Cave' }[t.natural] || 'Natural feature';
@@ -394,6 +395,21 @@ function sightSample(g) {
   for (var i = 1; i < g.length; i++) { acc += hav({ lat: g[i - 1][0], lon: g[i - 1][1] }, { lat: g[i][0], lon: g[i][1] }); if (acc >= step) { out.push(g[i]); acc = 0; } }
   if (out[out.length - 1] !== g[g.length - 1]) out.push(g[g.length - 1]);
   return out;
+}
+
+var WIKI_RX = /waterfall|falls|viewpoint|hill station|\bhill\b|peak|mountain|beach|\blake\b|\bdam\b|reservoir|national park|theme park|amusement park|wildlife|sanctuary|nature reserve|\bforest\b|\bfort\b|palace|temple|church|mosque|\bcave|garden|museum|monument|heritage|tourist|island|backwater|lighthouse|shrine|ghat|valley|\bzoo\b|aquarium|ruins/i;
+var WIKI_TOP = /waterfall|falls|viewpoint|hill station|\bhill\b|peak|mountain|beach|\blake\b|\bdam\b|national park|wildlife|sanctuary|nature reserve|\bfort\b|palace|\bcave|museum|heritage|island|backwater|lighthouse|valley|\bzoo\b|ruins/i;
+async function wikiSights(g, cum) {
+  var pts = [], last = -99;
+  for (var i = 0; i < g.length; i++) { if (cum[i] - last >= 10 || i === g.length - 1) { pts.push(g[i]); last = cum[i]; } }
+  var out = {};
+  await Promise.all(pts.map(async function (p) {
+    var url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=geosearch&ggscoord=' + p[0].toFixed(4) + '%7C' + p[1].toFixed(4) + '&ggsradius=6000&ggslimit=40&prop=coordinates%7Cdescription&colimit=40';
+    var res = await fetch(url); if (!res.ok) throw new Error('HTTP ' + res.status);
+    var j = await res.json();
+    ((j.query && j.query.pages) || []).forEach(function (pg) { if (pg.coordinates && pg.coordinates[0] && pg.description) out[pg.pageid] = pg; });
+  }));
+  return Object.keys(out).map(function (k) { return out[k]; }).filter(function (pg) { return WIKI_RX.test(pg.description); });
 }
 async function fetchSights() {
   var d = ui.draft; if (!d || !d.route || d.route.kind !== 'road' || ui.sightsBusy) return;
@@ -412,18 +428,24 @@ async function fetchSights() {
     var j = null, lastErr = '';
     for (var u = 0; u < OVERPASS.length && !j; u++) {
       try {
-        var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 45000);
+        var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 12000);
         var res = await fetch(OVERPASS[u], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
         clearTimeout(to);
         if (!res.ok) { lastErr = 'HTTP ' + res.status; continue; }
         j = await res.json();
       } catch (e) { lastErr = e.message || 'network error'; }
     }
-    if (!j) throw new Error('Could not reach the OpenStreetMap places service (Overpass) (' + lastErr + '). No suggestions are shown until it answers.');
+    var wiki = null;
+    if (!j) {
+      try {
+        var cum0 = [0]; for (var q0 = 1; q0 < g.length; q0++) cum0.push(cum0[q0 - 1] + hav({ lat: g[q0 - 1][0], lon: g[q0 - 1][1] }, { lat: g[q0][0], lon: g[q0][1] }));
+        wiki = await wikiSights(g, cum0);
+      } catch (e2) { throw new Error('Could not reach the places services (OpenStreetMap Overpass: ' + lastErr + '; Wikipedia: ' + (e2.message || 'network error') + '). No suggestions are shown until one answers.'); }
+    }
     if (!d.route || d.route.at !== at) return;
     var cum = [0]; for (var i = 1; i < g.length; i++) cum.push(cum[i - 1] + hav({ lat: g[i - 1][0], lon: g[i - 1][1] }, { lat: g[i][0], lon: g[i][1] }));
     var seen = {}, items = [];
-    (j.elements || []).forEach(function (el) {
+    (wiki ? wiki.map(function (pg) { return { type: 'wiki', id: pg.pageid, lat: pg.coordinates[0].lat, lon: pg.coordinates[0].lon, tags: { name: pg.title, _d: pg.description } }; }) : (j.elements || [])).forEach(function (el) {
       var t = el.tags || {}, lat = el.lat != null ? el.lat : el.center && el.center.lat, lon = el.lon != null ? el.lon : el.center && el.center.lon;
       if (!t.name || lat == null) return;
       var key = t.name.toLowerCase(); if (seen[key]) return;
@@ -431,12 +453,12 @@ async function fetchSights() {
       for (var k = 0; k < g.length; k++) { var dd = hav(P, { lat: g[k][0], lon: g[k][1] }); if (dd < best) { best = dd; bi = k; } }
       if (best > SIGHT_KM + 0.4) return;
       seen[key] = 1;
-      items.push({ name: t.name, cat: sightCat(t), lat: lat, lon: lon, off: Math.round(best * 10) / 10, at: Math.round(cum[bi]), feat: !!(t.wikidata || t.wikipedia), osm: el.type + '/' + el.id });
+      items.push({ name: t.name, cat: sightCat(t), lat: lat, lon: lon, off: Math.round(best * 10) / 10, at: Math.round(cum[bi]), feat: t._d ? WIKI_TOP.test(t._d) : !!(t.wikidata || t.wikipedia), osm: (el.type === 'wiki' ? 'wiki' : el.type) + '/' + el.id });
     });
     var total = items.length;
     if (items.length > 30) { items.sort(function (a, b) { return (b.feat - a.feat) || (a.off - b.off); }); items = items.slice(0, 30); }
     items.sort(function (a, b) { return a.at - b.at; });
-    d.sights = { items: items, total: total, at: new Date().toISOString(), source: 'OpenStreetMap via Overpass' };
+    d.sights = { items: items, total: total, at: new Date().toISOString(), source: wiki ? 'Wikipedia articles with coordinates (Overpass was unreachable)' : 'OpenStreetMap via Overpass' };
   } catch (e) { ui.sightsErr = e.message || 'Could not load sightseeing suggestions.'; }
   ui.sightsBusy = false; updSights(); drawMap();
 }
@@ -449,7 +471,7 @@ function stopPicker() {
   else if (ui.sightsBusy) h += '<div class="zq-row"><span class="zq-spin" style="width:18px;height:18px;border-width:2px"></span> Finding places along your route\u2026 reopen this in a moment.</div>';
   else if (ui.sightsErr) h += '<div class="zq-banner bad" role="alert"><span>' + esc(ui.sightsErr) + '</span></div><div style="margin-top:10px"><button type="button" class="zq-btn zq-btn-sm" data-act="sights-retry-close">Try again</button></div>';
   else if (d.sights && d.sights.items.length) {
-    h += '<p class="zq-hint">Tick the places you want as stops. Listed in the order you reach them (real places from OpenStreetMap).</p><div class="zq-pick" id="zqPick">' + d.sights.items.map(function (x, i) {
+    h += '<p class="zq-hint">Tick the places you want as stops. Listed in the order you reach them. Source: ' + esc(d.sights.source) + '.</p><div class="zq-pick" id="zqPick">' + d.sights.items.map(function (x, i) {
       var on = have[x.name.toLowerCase()];
       return '<label class="zq-pickrow' + (on ? ' on' : '') + '"><input type="checkbox" data-pi="' + i + '"' + (on ? ' checked disabled' : '') + '><span><b>' + esc(x.name) + '</b><small>' + esc(x.cat) + ' \u00B7 ' + x.at + ' km from start' + (x.off >= 0.1 ? ' \u00B7 ' + x.off + ' km off route' : '') + (on ? ' \u00B7 already added' : '') + '</small></span></label>';
     }).join('') + '</div>';
@@ -470,7 +492,7 @@ function updSights() {
   else if (d.sights) {
     var it = d.sights.items;
     h += it.length ? '<p class="zq-hint">' + it.length + (d.sights.total > it.length ? ' of ' + d.sights.total : '') + ' named places within ' + SIGHT_KM + ' km of the road, in the order you reach them.</p><ol class="zq-sights">' + it.map(function (x) {
-      return '<li><div class="zq-row zq-sp"><b>' + esc(x.name) + '</b><span class="zq-chip m">' + esc(x.cat) + '</span></div><div class="zq-sub">' + x.at + ' km from start \u00B7 ' + (x.off < 0.1 ? 'on the route' : x.off + ' km off the route') + ' \u00B7 <a href="https://www.openstreetmap.org/' + esc(x.osm) + '" target="_blank" rel="noopener">OpenStreetMap</a></div></li>';
+      return '<li><div class="zq-row zq-sp"><b>' + esc(x.name) + '</b><span class="zq-chip m">' + esc(x.cat) + '</span></div><div class="zq-sub">' + x.at + ' km from start \u00B7 ' + (x.off < 0.1 ? 'on the route' : x.off + ' km off the route') + ' \u00B7 <a href="' + (/^wiki\//.test(x.osm) ? 'https://en.wikipedia.org/?curid=' + esc(x.osm.slice(5)) : 'https://www.openstreetmap.org/' + esc(x.osm)) + '" target="_blank" rel="noopener">' + (/^wiki\//.test(x.osm) ? 'Wikipedia' : 'OpenStreetMap') + '</a></div></li>';
     }).join('') + '</ol>' : '<p class="zq-hint">No named sights are mapped within ' + SIGHT_KM + ' km of this road in OpenStreetMap. Nothing has been invented.</p>';
     h += '<p class="zq-hint">Source: ' + esc(d.sights.source) + ', fetched ' + esc(d.sights.at.slice(0, 16).replace('T', ' ')) + ' UTC. Only places volunteers have mapped and named; coverage varies. Opening hours and entry fees are not included.</p>';
   } else h += '<div><button type="button" class="zq-btn" data-act="sights-retry">Show sightseeing suggestions</button></div>';
