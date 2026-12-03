@@ -30,4 +30,4 @@ Static files only. Serve the folder with any static server, for example `python3
 Map data (c) OpenStreetMap contributors. Routing by the OSRM public demo server. Maps by Leaflet.
 
 ## License
-MIT
+Licensed under the GNU Lesser General Public License v3.0 or later (see [COPYING](COPYING) for GPL-3.0 and [COPYING.lesser](COPYING.lesser) for LGPL-3.0). Copyright (c) 2026 Nelli.
